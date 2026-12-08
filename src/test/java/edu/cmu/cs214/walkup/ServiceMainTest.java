@@ -17,6 +17,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,7 +36,8 @@ class ServiceMainTest {
     void startOnEphemeralPort() throws IOException {
         WalkupService service = new WalkupService(
                 InMemoryWalkupStore.withLobbyRooms(), new PlatformClient(null));
-        server = ServiceMain.start(0, service, new Receipts(receiptDir.toString()));
+        server = ServiceMain.start(
+                0, service, new Receipts(receiptDir.resolve("receipts").toString()));
         client = HttpClient.newHttpClient();
     }
 
@@ -107,6 +109,16 @@ class ServiceMainTest {
     @Test
     void unknownReceiptIsNotFound() throws Exception {
         assertEquals(404, get("/api/receipts/wr-00000000.txt").statusCode());
+    }
+
+    @Test
+    void receiptPathCannotLeaveTheReceiptDirectory() throws Exception {
+        Files.writeString(receiptDir.resolve("secret.txt"), "not a receipt");
+
+        HttpResponse<String> response = get("/api/receipts/..%2Fsecret.txt");
+
+        assertEquals(404, response.statusCode());
+        assertFalse(response.body().contains("not a receipt"), response.body());
     }
 
     @Test
